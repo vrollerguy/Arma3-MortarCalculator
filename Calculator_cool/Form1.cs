@@ -8,13 +8,15 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using static System.Net.Mime.MediaTypeNames;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
+//Доперенести на сайт
 namespace Calculator_cool
 {
     public partial class Form1 : Form
     {
-        int typeOfTable = 4;
+        //Таблицы поправок для каждого типа снарядов
         int[,] base_range_B14 =
             {
             {150, 383, 2, 47, 11, 0, 3, 1, 1, 0},
@@ -180,7 +182,7 @@ namespace Calculator_cool
                 {2200, 539, 7, 8, 4, 0, 5, 13, 30, 8},
                 {2250, 546, 7, 8, 4, 0, 4, 13, 30, 8},
                 {2300, 554, 7, 9, 4, 0, 4, 13, 31, 8},
-                {2350, 562, 7, 9, 4, 0, 4, 13, 32, 8},    
+                {2350, 562, 7, 9, 4, 0, 4, 13, 32, 8},
                 {2400, 570, 7, 9, 5, 0, 4, 13, 32, 8},
                 {2450, 578, 7, 9, 5, 0, 4, 13, 33, 8},
                 {2500, 586, 7, 9, 5, 0, 4, 13, 34, 9},
@@ -192,21 +194,69 @@ namespace Calculator_cool
                 {2800, 639, 6, 10, 6, 0, 3, 14, 38, 10},
                 {2850, 648, 6, 10, 6, 0, 3, 14, 38, 10},
                 {2900, 657, 6, 10, 6, 0, 3, 14, 39, 10},
-                {2950, 667, 6, 10, 7, 0, 3, 14, 40, 10}
+                {2950, 667, 6, 10, 7, 0, 3, 14, 40, 10},
+                {3000, 677, 5, 10, 7, 0, 3, 14, 41, 10},
+                {3050, 687, 5, 11, 7, 0, 3, 14, 41, 10},
+                {3100, 698, 5, 11, 8, 0, 3, 14, 42, 11},
+                {3150, 708, 5, 11, 8, 0, 3, 14, 43, 11},
+                {3200, 719, 5, 12, 9, 0, 3, 14, 43, 11},
+                {3250, 731, 5, 12, 9, 0, 3, 14, 44, 11},
+                {3300, 743, 5, 12, 10, 0, 3, 14, 44, 11},
+                {3350, 755, 5, 13, 10, 0, 3, 14, 45, 11},
+                {3400, 768, 4, 14, 11, 0, 3, 14, 46, 12},
+                {3450, 781, 4, 14, 12, 0, 3, 14, 46, 12},
+                {3500, 794, 4, 14, 12, 0, 3, 14, 47, 12},
+                {3550, 809, 4, 16, 13, 0, 3, 14, 48, 12},
+                {3600, 825, 4, 17, 15, 0, 2, 14, 48, 12},
+                {3650, 841, 3, 17, 16, 0, 2, 14, 49, 12},
+                {3700, 859, 3, 19, 17, 0, 2, 14, 49, 13},
+                {3750, 878, 3, 21, 20, 0, 2, 14, 50, 13},
+                {3800, 900, 3, 24, 23, 0, 2, 14, 50, 13},
+                {3850, 926, 2, 30, 28, 0, 2, 14, 51, 13},
+                {3900, 959, 2, 37, 38, 0, 2, 13, 51, 13},
+                {3950, 999, 1, 37, 50, 0, 2, 13, 51, 13}
                 };
+        int[,] table_for_copy = { };
         static double RoundToNearest(double number, int baseValue)
         {
             return baseValue * Math.Round(number / baseValue);
         }
+
+
+
+
+
+        private bool isDragging = false;
+        private Point dragCursorPoint;
+        private Point dragFormPoint;
+        private float scale = 1f; // Коэффициент масштабирования  
+        private const float scaleFactor = 0.1f; // Шаг изменения масштаба  
+        private System.Drawing.Image image;
+        private Timer clickTimer; // Таймер для обработки двойных кликов  
+        private const int clickDelay = 300; // Задержка для одиночного клика  
+
+
         public Form1()
         {
             InitializeComponent();
-            comboBox1.Items.Add("ОФ, основной");
-            comboBox1.Items.Add("ОФ, 1-й");
-            comboBox1.Items.Add("ОФ, 2-й");
-            comboBox1.Items.Add("ОФ, 3-й");
-            comboBox1.Items.Add("ОФ, Дальнобойный");
+            image = System.Drawing.Image.FromFile("C:\\Users\\User\\Downloads\\stratis.png");
+            pictureBox1.SizeMode = PictureBoxSizeMode.AutoSize;
+            pictureBox1.Paint += PictureBox1_Paint;
+            pictureBox1.MouseDown += PictureBox1_MouseDown;
+            pictureBox1.MouseMove += PictureBox1_MouseMove;//                                         Это для работы карты
+            pictureBox1.MouseUp += PictureBox1_MouseUp;
+            pictureBox1.MouseWheel += PictureBox1_MouseWheel;
+
+            this.DoubleBuffered = true;
+
+            clickTimer = new Timer();
+            clickTimer.Interval = clickDelay;
+            clickTimer.Tick += ClickTimer_Tick;
         }
+
+        // Переменная для хранения координатов клика  
+        private Point clickPoint;
+        private bool singleClick = false;
         void setMortarCoordinates(string text, out int x, out int y)
         {
             string[] numbers = text.Split('-');
@@ -222,8 +272,8 @@ namespace Calculator_cool
                 x = 0; // значение по умолчанию
                 y = 0; // значение по умолчанию
             }
-        }
-        void setAzimuth(int mort_x, int mort_y, int gol_x, int gol_y, ref double A_goal)
+        }//Для получения координат
+        void setAzimuth(int mort_x, int mort_y, int gol_x, int gol_y, ref double A_goal)//Для расчета азимута на цель
         {
             double adjacent = Math.Abs(mort_x - gol_x);
             bool coord_X = false, coord_Y = false;
@@ -242,7 +292,7 @@ namespace Calculator_cool
             if (coord_X && !coord_Y)
             {
                 angle = Math.Abs(angle + 270);
-            }
+            }//Для расчета углов
             if (coord_X && coord_Y)
             {
                 angle = Math.Abs(angle + 180);
@@ -257,21 +307,23 @@ namespace Calculator_cool
             }
             A_goal = Math.Round(angle / 6, 2) * 100;
         }
-        void setDistance(int mortar_X,int mortar_Y, int goal_X, int goal_Y,out double searchvalue)
+        void setDistance(int mortar_X, int mortar_Y, int goal_X, int goal_Y, out double searchvalue)//Для расчета дистанции до цели
         {
             searchvalue = Math.Sqrt(Math.Pow(goal_X - mortar_X, 2) + Math.Pow(goal_Y - mortar_Y, 2));//  3
             searchvalue *= 10;// Рпсстояние до цели(Проверенно)
             searchvalue = RoundToNearest(searchvalue, 50);
+            double ss = searchvalue;
+            //MessageBox.Show(ss.ToString());
         }
         void calculateAbsoluteHeight(double goalheight, double mortarheight, int Ph_thousand_tab, out double height_absol)
         {
-             height_absol = ((goalheight - mortarheight) / 100) * Ph_thousand_tab;
-        }
+            height_absol = ((goalheight - mortarheight) / 100) * Ph_thousand_tab;
+        }//Вчисление разницы высот
         private void Calculate_Click(object sender, EventArgs e)
         {
-            double scoupe=0;
-            int X_thousand_table=0;
-            int Ph_thousand_table=0;
+            double scoupe = 0;
+            int X_thousand_table = 0;
+            int Ph_thousand_table = 0;
             int Zw_Table = 0;
             int Xw_table = 0;
             int Xt_Table = 0;
@@ -280,15 +332,16 @@ namespace Calculator_cool
             double landmark;
             double landmark_wind;
             double temperature;
-            double height_absolute=0;
+            double height_absolute = 0;
+            int system = 6000;
 
             int wind_prodol;
             int wind_bok;
             int nominator;
             int denominator;
             double pressure;
-            double searchValue=1000;
-            double A_goal=0.0;
+            double searchValue = 1000;
+            double A_goal = 0.0;
             double angle_wind_for_table;
 
             int mortar_X = 010;
@@ -308,42 +361,67 @@ namespace Calculator_cool
             setAzimuth(mortar_X, mortar_Y, goal_X, goal_Y, ref A_goal);
 
             // Вычисление радиуса окружности
-            setDistance(mortar_X,mortar_Y,goal_X, goal_Y,out searchValue);
-            
-
-            int row = -1;
-            for (int i = 0; i < third_range_B14.GetLength(0); i++)
+            setDistance(mortar_X, mortar_Y, goal_X, goal_Y, out searchValue);
+            int SelectedSystem = comboBox2.SelectedIndex;
+            switch (SelectedSystem)
             {
-                if (third_range_B14[i, 0] == searchValue)
+                case 0:
+                    system = 6000; break;//если оруде с Рус системой исчисления
+                case 1:
+                    system = 6400; break;//если оруде с Амер системой исчисления
+            }
+            int row = -1;
+            int SelectedTableForAmmo = comboBox1.SelectedIndex;
+            switch (SelectedTableForAmmo)
+            {
+                case 0:
+                    table_for_copy = base_range_B14;
+                    break;
+                case 1:
+                    table_for_copy = first_range_B14;
+                    break;
+                case 2:
+                    table_for_copy = second_range_B14;
+                    break;
+                case 3:
+                    table_for_copy = third_range_B14;
+                    break;
+                case 4:
+                    table_for_copy = long_range_B14;
+                    break;
+            }
+            
+            for (int i = 0; i < table_for_copy.GetLength(0); i++)
+            {
+                if (table_for_copy[i, 0] == searchValue)
                 {
                     row = i;
                     break;
                 }
             }
-
+            //MessageBox.Show(searchValue.ToString());
+            //MessageBox.Show(table_for_copy[0, 0].ToString());
             if (row != -1)
             {
-                scoupe = third_range_B14[row, 1];
-                X_thousand_table = third_range_B14[row, 2];
-                Ph_thousand_table = third_range_B14[row, 4];
-                Zw_Table = third_range_B14[row, 6];
-                Xw_table = third_range_B14[row, 7];
-                Xt_Table = third_range_B14[row, 8];
-                Xh_Table = third_range_B14[row, 9];
+                scoupe = table_for_copy[row, 1];
+                X_thousand_table = table_for_copy[row, 2];
+                Ph_thousand_table = table_for_copy[row, 4];
+                Zw_Table = table_for_copy[row, 6];
+                Xw_table = table_for_copy[row, 7];
+                Xt_Table = table_for_copy[row, 8];
+                Xh_Table = table_for_copy[row, 9];
 
             }
             else
             {
-                Console.WriteLine($"Значение X {searchValue} не найдено в таблице.");
+                MessageBox.Show("Дистанция в таблице не найдена");
             }
-                                     
-            calculateAbsoluteHeight(goalheightValue,mortarheightValue,Ph_thousand_table,out height_absolute);
-            MessageBox.Show(height_absolute.ToString());
+            calculateAbsoluteHeight(goalheightValue, mortarheightValue, Ph_thousand_table, out height_absolute);
             scoupe = scoupe + height_absolute;
 
             landmark = double.Parse(orientir.Text);//                                               6
-            landmark = landmark / 360 * 6000;
-            double result = A_goal - landmark + 6000 / 2;//                                         7
+            landmark = landmark / 360 * system;
+            double result = A_goal - landmark + system / 2;//                                         7
 
 
             if (result > 6000)
@@ -407,10 +485,10 @@ namespace Calculator_cool
                 {14, 16, 44, 46, 91, 92, 93, 04, 15},
                 {15, 15, 45, 45, 91, 92, 93, 94, 05}
             };
-            
+
             // Поиск числа в первых четырех колонках
             int location = 0;
-            bool minus= false;
+            bool minus = false;
             for (int i = 0; i < WindArray.GetLength(0); i++)
             {
                 for (int j = 0; j < 4; j++)
@@ -423,13 +501,13 @@ namespace Calculator_cool
                     }
                 }
             }
-            num = WindArray[location,windspeedValue + 3];
+            num = WindArray[location, windspeedValue + 3];
             nominator = num / 10;
             if (minus) { nominator *= -1; }
             if (nominator == 9)
             { nominator = 0; }
             denominator = num % 10;//                                 13
-            if ( windangleValue > 180) { denominator *= -1; } 
+            if (windangleValue > 180) { denominator *= -1; }
 
             wind_prodol = Xw_table * nominator;//                     14
 
@@ -447,21 +525,163 @@ namespace Calculator_cool
             textBox1.Text = clinometer.ToString();
             textBox2.Text = scoupe.ToString();
         }
-
-
-        private void mortartext_TextChanged(object sender, EventArgs e)
+        void PictureBox1_Paint(object sender, PaintEventArgs e)
         {
+            Graphics g = e.Graphics;
 
+            // Рисуем изображение с учетом масштаба  
+            g.DrawImage(image, new Rectangle(0, 0, (int)(image.Width * scale), (int)(image.Height * scale)));
+
+            Pen pen = new Pen(Color.Black, 1); // Цвет сетки и толщина линий  
+            float step = 520f * scale; // Начальный шаг  
+
+            // Отрисовка сетки по ширине изображения  
+            for (int x = 2; x <= (int)(image.Width * scale); x += (int)step)
+            {
+                // Рисуем вертикальные линии  
+                //g.DrawLine(pen, x, 0, x, (int)(image.Height * scale));
+
+                // Форматируем номер  
+                string number = (x / (int)step).ToString("D3");
+                int textX = x;
+
+                // Проверяем, помещается ли число в PictureBox и рисуем его с учетом смещения  
+                if (textX < 0) textX = 0; // Ограничение по левому краю  
+                if (textX + TextRenderer.MeasureText(number, this.Font).Width > pictureBox1.Width)
+                    textX = pictureBox1.Width - TextRenderer.MeasureText(number, this.Font).Width; // Ограничение по правому краю  
+
+                g.DrawString(number, this.Font, Brushes.Black, textX, 5); // Печатаем число чуть выше линии  
+
+                // Увеличиваем шаг на 0.1f  
+                //step += 1.1f * scale;
+            }
+            //MessageBox.Show(image.Width.ToString());
+            // Сбрасываем шаг для вертикальной сетки  
+            step = 520f * scale;
+
+            // Отрисовка сетки по высоте изображения  
+            for (int y = 0; y <= (int)(image.Height * scale); y += (int)step)
+            {
+                // Рисуем горизонтальные линии  
+                //g.DrawLine(pen, 0, (int)(image.Height * scale) - y, (int)(image.Width * scale), (int)(image.Height * scale) - y);
+
+                // Форматируем номер  
+                string number = (y / (int)step).ToString("D3");
+                int textY = (int)(image.Height * scale) - y - this.Font.Height / 2;
+
+                // Проверяем, помещается ли число в PictureBox и рисуем его с учетом смещения  
+                if (textY < 0) textY = 0; // Ограничение по верхнему краю  
+                if (textY + this.Font.Height > pictureBox1.Height)
+                    textY = pictureBox1.Height - this.Font.Height; // Ограничение по нижнему краю  
+
+                g.DrawString(number, this.Font, Brushes.Black, 5, textY); // Печатаем число чуть левее линии  
+
+                // Увеличиваем шаг на 0.1f  
+                //step += 0.1f * scale;
+            }
+        }
+        private void PictureBox1_MouseClick(object sender, MouseEventArgs e)
+        {
+            // Проверка нажатия левой кнопкой мыши  
+            if (e.Button == MouseButtons.Right)
+            {
+                // Получаем координаты нажатой точки  
+                clickPoint = e.Location; // Присваиваем переменной координаты клика  
+
+            }
+        }// Обработчик клика мышью  
+        private void PictureBox1_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                if (clickTimer.Enabled)
+                {
+                    clickTimer.Stop();
+                    singleClick = false; // Двойной клик обработан; не показываем сообщение  
+                }
+                else
+                {
+                    singleClick = true; // Первый клик  
+                    clickPoint = e.Location; // Сохраняем координаты клика  
+                    clickTimer.Start(); // Запускаем таймер  
+                }
+            }
+            else if (e.Button == MouseButtons.Left)
+            {
+                isDragging = true;
+                dragCursorPoint = Cursor.Position;
+                dragFormPoint = pictureBox1.Location;
+            }
         }
 
-        private void goalheight_TextChanged(object sender, EventArgs e)
+        private void PictureBox1_MouseMove(object sender, MouseEventArgs e)
         {
+            if (isDragging)
+            {
+                Point difference = Cursor.Position - new Size(dragCursorPoint);
+                pictureBox1.Location = new Point(dragFormPoint.X + difference.X, dragFormPoint.Y + difference.Y);
+            }
+        }
+        private void ClickTimer_Tick(object sender, EventArgs e)
+        {
+            clickTimer.Stop(); // Остановить таймер, когда задержка прошла  
+            if (singleClick)
+            {
+                // Получаем высоту изображения  
+                float imageHeight = image.Height * scale; // Учитываем масштабирование  
 
+                // Вычисляем координаты в зависимости от нижнего левого угла  
+                float adjustedY = imageHeight - clickPoint.Y;
+                
+                //Console.WriteLine($"Координаты клика: {clickPoint.X}, {clickPoint.Y}");
+                goaltext.Text = ($"{ Math.Ceiling((clickPoint.X / scale / 520) * 100)}-{Math.Ceiling((adjustedY / scale / 520) * 100)}");
+            }
+            singleClick = false;
         }
 
-        private void goaltext_TextChanged(object sender, EventArgs e)
+        private void PictureBox1_MouseUp(object sender, MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left)
+            {
+                isDragging = false;
+            }
+        }
 
+        private float maxScale = 5.0f; // Максимальный масштаб  
+
+        private void PictureBox1_MouseWheel(object sender, MouseEventArgs e)
+        {
+            // Получаем позицию курсора относительно PictureBox  
+            Point cursorPosition = e.Location;
+
+            // Вычисляем старые размеры изображения  
+            float oldScale = scale;
+
+            // Изменение масштаба при прокрутке колесика мыши  
+            if (e.Delta > 0) // Прокрутка вперед  
+            {
+                scale = Math.Min(maxScale, scale + scaleFactor); // Устанавливаем максимум  
+            }
+            else if (e.Delta < 0) // Прокрутка назад  
+            {
+                scale = Math.Max(0.1f, scale - scaleFactor); // Не даем сделать масштаб меньше 0.1  
+            }
+            Console.WriteLine($"Значение переменной: {scale}");
+            // Если изображение слишком маленькое, то увеличиваем размер PictureBox  
+            float newWidth = image.Width * scale;
+            float newHeight = image.Height * scale;
+
+            // Установим размер PictureBox Так, чтобы он всегда показывал изображение целиком  
+            pictureBox1.Size = new Size((int)newWidth, (int)newHeight);
+
+            // Вычисляем новое положение для центрирования масштабирования  
+            float offsetX = (cursorPosition.X - pictureBox1.Location.X) * (scale / oldScale - 1);
+            float offsetY = (cursorPosition.Y - pictureBox1.Location.Y) * (scale / oldScale - 1);
+
+            // Обновляем позицию PictureBox, чтобы правильно центрировать изображение  
+            pictureBox1.Location = new Point((int)(pictureBox1.Location.X - offsetX), (int)(pictureBox1.Location.Y - offsetY));
+
+            pictureBox1.Invalidate(); // Перерисовка PictureBox  
         }
     }
 }
